@@ -19,17 +19,14 @@ This repository provides a **Django-based triage and review web application** th
 
 ```text
 SIH_Project_Manthan/
-├── .github/
-│   └── workflows/
-│       └── ci.yml
+├── media/
 ├── ml_models/
-│   └── README.md
+├── static/
+│   └── src
+|       ├── output.css
+|       └── input.css         
 ├── sonar_app/
 │   ├── migrations/
-│   ├── static/
-│   │   └── src/
-│   │       ├── output.css
-│   │       ├── input.css
 │   ├── templates/
 │   │   └── sonar_app/
 │   │       ├── base.html
