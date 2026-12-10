@@ -1,0 +1,86 @@
+{% extends "sonar_app/base.html" %}
+{% block title %}Dashboard | Sonar Debris Triage{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight">Sonar Survey Dashboard</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400">
+        Automated ghost-net, marine debris, and seafloor anomaly monitoring.
+      </p>
+    </div>
+    <a href="{% url 'sonar_app:upload_survey' %}" class="inline-flex items-center justify-center rounded-lg bg-cyan-600 px-4 py-2 text-sm font-medium text-white hover:bg-cyan-500">
+      New Sonar Upload
+    </a>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Surveys Scanned</p>
+      <p class="mt-2 text-2xl font-bold">{{ surveys|length }}</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Detections</p>
+      <p class="mt-2 text-2xl font-bold text-cyan-600 dark:text-cyan-400">{{ total_detections|default:0 }}</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Anomaly Alerts</p>
+      <p class="mt-2 text-2xl font-bold text-amber-600 dark:text-amber-400">{{ total_anomalies|default:0 }}</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Confirmed Debris</p>
+      <p class="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">{{ confirmed_count|default:0 }}</p>
+    </div>
+  </div>
+
+  <!-- Surveys Table -->
+  <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
+        <thead class="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-950/60 dark:text-slate-400">
+          <tr>
+            <th class="px-4 py-3">Survey</th>
+            <th class="px-4 py-3">Location</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">Detections</th>
+            <th class="px-4 py-3">Anomalies</th>
+            <th class="px-4 py-3 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+          {% for survey in surveys %}
+            <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+              <td class="px-4 py-3 font-medium">{{ survey.title }}</td>
+              <td class="px-4 py-3 text-slate-500 dark:text-slate-400">{{ survey.location_name|default:"—" }}</td>
+              <td class="px-4 py-3">
+                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium
+                  {% if survey.status == 'COMPLETED' %}bg-emerald-500/15 text-emerald-700 dark:text-emerald-300
+                  {% elif survey.status == 'PROCESSING' %}bg-amber-500/15 text-amber-700 dark:text-amber-300
+                  {% elif survey.status == 'FAILED' %}bg-rose-500/15 text-rose-700 dark:text-rose-300
+                  {% else %}bg-slate-500/15 text-slate-700 dark:text-slate-300{% endif %}">
+                  {{ survey.get_status_display }}
+                </span>
+              </td>
+              <td class="px-4 py-3">{{ survey.total_detections }}</td>
+              <td class="px-4 py-3">{{ survey.anomaly_count }}</td>
+              <td class="px-4 py-3 text-right">
+                <a href="{% url 'sonar_app:review_survey' survey.pk %}" class="font-medium text-cyan-600 hover:underline dark:text-cyan-400">
+                  Review
+                </a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="px-4 py-10 text-center text-slate-500 dark:text-slate-400">
+                No sonar surveys uploaded yet. Start by uploading a side-scan sonar image.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

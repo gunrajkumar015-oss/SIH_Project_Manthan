@@ -1,0 +1,86 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Sonar Debris Triage | PS 26057{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'src/output.css' %}" />
+  <script>
+    (function () {
+      const saved = localStorage.getItem("sonar-theme");
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const useDark = saved ? saved === "dark" : prefersDark;
+      document.documentElement.classList.toggle("dark", useDark);
+    })();
+  </script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors">
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+      <a href="{% url 'sonar_app:dashboard' %}" class="flex items-center gap-3">
+        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-600 text-white">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 3v9l6 3" />
+          </svg>
+        </span>
+        <div>
+          <p class="text-sm font-semibold tracking-tight">SSS Debris & Anomaly AI</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">MoES · NIOT · PS 26057</p>
+        </div>
+      </a>
+
+      <nav class="flex items-center gap-2 sm:gap-4 text-sm font-medium">
+        <a href="{% url 'sonar_app:dashboard' %}" class="rounded-lg px-3 py-1.5 text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+          Dashboard
+        </a>
+        <a href="{% url 'sonar_app:upload_survey' %}" class="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-3 py-1.5 text-white hover:bg-cyan-500">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 16V4m0 0-4 4m4-4 4 4" />
+            <path d="M4 20h16" />
+          </svg>
+          Upload Scan
+        </a>
+        <button
+          id="theme-toggle"
+          type="button"
+          aria-label="Toggle color theme"
+          class="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+        >
+          <svg id="icon-sun" class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg id="icon-moon" class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  {% if messages %}
+    <div class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 space-y-2">
+      {% for message in messages %}
+        <div class="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-4 py-2.5 text-sm text-cyan-900 dark:text-cyan-200">
+          {{ message }}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script>
+    document.getElementById("theme-toggle")?.addEventListener("click", () => {
+      const html = document.documentElement;
+      const nextDark = !html.classList.contains("dark");
+      html.classList.toggle("dark", nextDark);
+      localStorage.setItem("sonar-theme", nextDark ? "dark" : "light");
+    });
+  </script>
+</body>
+</html>

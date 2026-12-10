@@ -1,0 +1,160 @@
+import csv
+from io import BytesIO
+from django.contrib import messages
+from django.core.files.base import ContentFile
+from django.db.models import Sum
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from .forms import SonarSurveyForm
+from .inference import run_detection_pipeline
+from .models import Detection, SonarSurvey
+
+
+def dashboard(request):
+    surveys = SonarSurvey.objects.order_by("-uploaded_at")
+    aggregates = surveys.aggregate(
+        total_det=Sum("total_detections"),
+        total_anom=Sum("anomaly_count"),
+    )
+    confirmed_count = Detection.objects.filter(review_status="CONFIRMED").count()
+
+    context = {
+        "surveys": surveys,
+        "total_detections": aggregates["total_det"] or 0,
+        "total_anomalies": aggregates["total_anom"] or 0,
+        "confirmed_count": confirmed_count,
+    }
+    return render(request, "sonar_app/dashboard.html", context)
+
+
+def upload_survey(request):
+    if request.method == "POST":
+        form = SonarSurveyForm(request.POST, request.FILES)
+        if form.is_valid():
+            survey = form.save(commit=False)
+            survey.status = "PROCESSING"
+            survey.save()
+
+            try:
+                annotated_pil, results_data = run_detection_pipeline(survey)
+
+                # Save annotated PIL image to ImageField
+                buffer = BytesIO()
+                annotated_pil.save(buffer, format="PNG")
+                survey.annotated_image.save(
+                    f"annotated_{survey.pk}.png",
+                    ContentFile(buffer.getvalue()),
+                    save=False,
+                )
+
+                detections_to_create = []
+                anomaly_count = 0
+                for item in results_data:
+                    if item.get("detection_type") == "ANOMALY" or item.get("anomaly_score", 0) >= 0.5:
+                        anomaly_count += 1
+                    detections_to_create.append(
+                        Detection(
+                            survey=survey,
+                            label=item["label"],
+                            detection_type=item.get("detection_type", "SUPERVISED"),
+                            confidence=item["confidence"],
+                            anomaly_score=item.get("anomaly_score", 0.0),
+                            x_min=item["x_min"],
+                            y_min=item["y_min"],
+                            x_max=item["x_max"],
+                            y_max=item["y_max"],
+                        )
+                    )
+
+                if detections_to_create:
+                    Detection.objects.bulk_create(detections_to_create)
+
+                survey.total_detections = len(detections_to_create)
+                survey.anomaly_count = anomaly_count
+                survey.status = "COMPLETED"
+                survey.save()
+
+                messages.success(request, f"Scan processed: {survey.total_detections} detections logged.")
+                return redirect("sonar_app:review_survey", pk=survey.pk)
+
+            except Exception as exc:
+                survey.status = "FAILED"
+                survey.save(update_fields=["status"])
+                messages.error(request, f"Processing failed: {exc}")
+                return redirect("sonar_app:dashboard")
+    else:
+        form = SonarSurveyForm()
+
+    return render(request, "sonar_app/upload.html", {"form": form})
+
+
+def review_survey(request, pk):
+    survey = get_object_or_404(SonarSurvey, pk=pk)
+    detections = survey.detections.order_by("-confidence")
+    return render(
+        request,
+        "sonar_app/review_detail.html",
+        {"survey": survey, "detections": detections},
+    )
+
+
+@require_POST
+def update_detection_status(request, pk):
+    detection = get_object_or_404(Detection, pk=pk)
+    new_status = request.POST.get("review_status")
+    valid_statuses = {choice[0] for choice in Detection.REVIEW_STATUS}
+
+    if new_status in valid_statuses:
+        detection.review_status = new_status
+        detection.save(update_fields=["review_status"])
+        messages.success(request, f"Detection '{detection.label}' marked as {detection.get_review_status_display()}.")
+    else:
+        messages.error(request, "Invalid verification status.")
+
+    return redirect("sonar_app:review_survey", pk=detection.survey_id)
+
+
+def export_survey_csv(request, pk):
+    survey = get_object_or_404(SonarSurvey, pk=pk)
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = f'attachment; filename="survey_{survey.pk}_detections.csv"'
+
+    writer = csv.writer(response)
+    writer.writerow([
+        "ID",
+        "Survey",
+        "Label",
+        "Type",
+        "Confidence",
+        "Anomaly Score",
+        "X_Min",
+        "Y_Min",
+        "X_Max",
+        "Y_Max",
+        "Latitude",
+        "Longitude",
+        "Depth_m",
+        "Review Status",
+    ])
+
+    for det in survey.detections.all():
+        writer.writerow([
+            det.pk,
+            survey.title,
+            det.label,
+            det.detection_type,
+            f"{det.confidence:.4f}",
+            f"{det.anomaly_score:.4f}",
+            det.x_min,
+            det.y_min,
+            det.x_max,
+            det.y_max,
+            det.latitude or "",
+            det.longitude or "",
+            det.depth_m or "",
+            det.review_status,
+        ])
+
+    return response
