@@ -1,7 +1,23 @@
 import cv2
 import numpy as np
 from PIL import Image
+from pathlib import Path
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+MODELS_DIR = BASE_DIR / "ml_models"
+
+MODEL_FILES = {
+    "gv-yolo26": MODELS_DIR / "gv-yolo26.onnx",
+    "gv-yolo12": MODELS_DIR / "gv-yolo12.onnx",
+    "gv-rf-detr": MODELS_DIR / "gv-rf-detr.onnx",
+}
+
+GHOSTVISION_CLASSES = {
+    0: "Crab-Pot",
+    1: "Maybe-Crab-Pot",
+}
+
+_SESSION_CACHE = {}
 
 def preprocess_sonar_image(image_path: str) -> np.ndarray:
     """
