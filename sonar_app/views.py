@@ -38,9 +38,8 @@ def upload_survey(request):
             survey.save()
 
             try:
-                annotated_pil, results_data = run_detection_pipeline(survey)
+                annotated_pil, results_data, backend_used = run_detection_pipeline(survey)
 
-                # Save annotated PIL image to ImageField
                 buffer = BytesIO()
                 annotated_pil.save(buffer, format="PNG")
                 survey.annotated_image.save(
@@ -59,6 +58,7 @@ def upload_survey(request):
                             survey=survey,
                             label=item["label"],
                             detection_type=item.get("detection_type", "SUPERVISED"),
+                            model_source=item.get("model_source", "gv-yolo26"),
                             confidence=item["confidence"],
                             anomaly_score=item.get("anomaly_score", 0.0),
                             x_min=item["x_min"],
@@ -71,12 +71,16 @@ def upload_survey(request):
                 if detections_to_create:
                     Detection.objects.bulk_create(detections_to_create)
 
+                survey.active_backend = backend_used
                 survey.total_detections = len(detections_to_create)
                 survey.anomaly_count = anomaly_count
                 survey.status = "COMPLETED"
                 survey.save()
 
-                messages.success(request, f"Scan processed: {survey.total_detections} detections logged.")
+                messages.success(
+                    request,
+                    f"Scan processed with {backend_used}: {survey.total_detections} detections logged.",
+                )
                 return redirect("sonar_app:review_survey", pk=survey.pk)
 
             except Exception as exc:

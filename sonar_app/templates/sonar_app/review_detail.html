@@ -3,11 +3,15 @@
 
 {% block content %}
 <div class="space-y-6">
+  <!-- Header & Actions -->
   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div>
       <h1 class="text-2xl font-bold tracking-tight">{{ survey.title }}</h1>
       <p class="text-sm text-slate-500 dark:text-slate-400">
-        {{ survey.location_name|default:"Unspecified sector" }} · {{ survey.total_detections }} detections · {{ survey.anomaly_count }} anomalies
+        {{ survey.location_name|default:"Unspecified sector" }} ·
+        Engine: <span class="font-medium text-cyan-600 dark:text-cyan-400">{{ survey.active_backend|default:"Pending" }}</span> ·
+        {{ survey.total_detections }} detections ·
+        {{ survey.anomaly_count }} anomalies
       </p>
     </div>
     <div class="flex items-center gap-2">
@@ -25,13 +29,13 @@
     <div class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
       <h2 class="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Raw Sonar Strip</h2>
       {% if survey.sonar_image %}
-        <img src="{{ survey.sonar_image.url }}" alt="Raw sonar scan" class="w-full rounded-lg object-contain bg-slate-950" />
+        <img src="{{ survey.sonar_image.url }}" alt="Raw sonar scan" class="w-full rounded-lg bg-slate-950 object-contain" />
       {% endif %}
     </div>
     <div class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
       <h2 class="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">AI Annotated Output</h2>
       {% if survey.annotated_image %}
-        <img src="{{ survey.annotated_image.url }}" alt="Annotated sonar scan" class="w-full rounded-lg object-contain bg-slate-950" />
+        <img src="{{ survey.annotated_image.url }}" alt="Annotated sonar scan" class="w-full rounded-lg bg-slate-950 object-contain" />
       {% else %}
         <div class="flex h-64 items-center justify-center rounded-lg border border-dashed border-slate-300 text-sm text-slate-500 dark:border-slate-700">
           Annotated output not generated yet.
