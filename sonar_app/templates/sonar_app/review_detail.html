@@ -46,15 +46,33 @@
 
   <!-- Human-in-the-Loop Triage Queue -->
   <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-    <div class="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+    <div class="flex flex-col gap-3 border-b border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
       <h2 class="text-sm font-semibold">Detections & Anomaly Triage</h2>
+
+      <!-- Status Filter -->
+      <form method="get" class="flex items-center gap-2 text-xs">
+        <label for="status-filter" class="text-slate-500 dark:text-slate-400">Filter:</label>
+        <select
+          id="status-filter"
+          name="status"
+          onchange="this.form.submit()"
+          class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
+        >
+          <option value="ALL" {% if status_filter == "ALL" %}selected{% endif %}>All</option>
+          <option value="UNREVIEWED" {% if status_filter == "UNREVIEWED" %}selected{% endif %}>Unreviewed</option>
+          <option value="CONFIRMED" {% if status_filter == "CONFIRMED" %}selected{% endif %}>Confirmed</option>
+          <option value="FALSE_POSITIVE" {% if status_filter == "FALSE_POSITIVE" %}selected{% endif %}>False Positive</option>
+          <option value="NEEDS_SECOND_OPINION" {% if status_filter == "NEEDS_SECOND_OPINION" %}selected{% endif %}>Second Opinion</option>
+        </select>
+      </form>
     </div>
+
     <div class="overflow-x-auto">
       <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
         <thead class="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-950/60 dark:text-slate-400">
           <tr>
             <th class="px-4 py-3 text-left">Label</th>
-            <th class="px-4 py-3 text-left">Type</th>
+            <th class="px-4 py-3 text-left">Type / Source</th>
             <th class="px-4 py-3 text-left">Confidence</th>
             <th class="px-4 py-3 text-left">Anomaly Score</th>
             <th class="px-4 py-3 text-left">Coordinates</th>
@@ -63,32 +81,60 @@
         </thead>
         <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
           {% for det in detections %}
-            <tr>
-              <td class="px-4 py-3 font-medium">{{ det.label }}</td>
-              <td class="px-4 py-3 text-slate-500 dark:text-slate-400">{{ det.detection_type }}</td>
+            <tr class="align-top hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+              <td class="px-4 py-3 font-medium">
+                <div>{{ det.label }}</div>
+                {% if det.export_for_retraining %}
+                  <span class="mt-1 inline-flex rounded-full bg-cyan-500/15 px-2 py-0.5 text-[11px] font-medium text-cyan-700 dark:text-cyan-300">
+                    Retrain Set
+                  </span>
+                {% endif %}
+              </td>
+              <td class="px-4 py-3 text-slate-500 dark:text-slate-400">
+                <div>{{ det.detection_type }}</div>
+                <div class="text-xs">{{ det.model_source }}</div>
+              </td>
               <td class="px-4 py-3">{{ det.confidence|floatformat:2 }}</td>
               <td class="px-4 py-3">{{ det.anomaly_score|floatformat:2 }}</td>
               <td class="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                 ({{ det.x_min|floatformat:0 }}, {{ det.y_min|floatformat:0 }}) → ({{ det.x_max|floatformat:0 }}, {{ det.y_max|floatformat:0 }})
               </td>
               <td class="px-4 py-3 text-right">
-                <form method="post" action="{% url 'sonar_app:update_detection_status' det.pk %}" class="inline-flex items-center gap-2">
+                <form method="post" action="{% url 'sonar_app:update_detection_status' det.pk %}" class="flex flex-wrap items-center justify-end gap-2">
                   {% csrf_token %}
                   <select name="review_status" class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800">
                     <option value="UNREVIEWED" {% if det.review_status == "UNREVIEWED" %}selected{% endif %}>Unreviewed</option>
                     <option value="CONFIRMED" {% if det.review_status == "CONFIRMED" %}selected{% endif %}>Confirmed</option>
                     <option value="FALSE_POSITIVE" {% if det.review_status == "FALSE_POSITIVE" %}selected{% endif %}>False Positive</option>
+                    <option value="NEEDS_SECOND_OPINION" {% if det.review_status == "NEEDS_SECOND_OPINION" %}selected{% endif %}>Second Opinion</option>
                   </select>
+                  <select name="reject_reason" class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800" title="Reason if False Positive">
+                    {% for val, label in reject_reasons %}
+                      <option value="{{ val }}" {% if det.reject_reason == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                  <input
+                    type="text"
+                    name="notes"
+                    value="{{ det.notes }}"
+                    placeholder="Analyst note..."
+                    class="w-36 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
+                  />
                   <button type="submit" class="rounded-md bg-cyan-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-cyan-500">
                     Save
                   </button>
                 </form>
+                {% if det.reviewed_at %}
+                  <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    Verified {{ det.reviewed_at|timesince }} ago{% if det.reviewed_by %} by {{ det.reviewed_by.username }}{% endif %}
+                  </p>
+                {% endif %}
               </td>
             </tr>
           {% empty %}
             <tr>
               <td colspan="6" class="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
-                No detections recorded for this survey.
+                No detections match the current filter.
               </td>
             </tr>
           {% endfor %}
